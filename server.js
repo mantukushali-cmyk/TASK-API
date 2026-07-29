@@ -1,4 +1,5 @@
-
+const swaggerUi = require("swagger-ui-express");
+const swaggerDocument = require("./openapi.json");
 const express = require('express');
 const app = express();
 const port = 3000;
@@ -86,6 +87,8 @@ app.delete("/tasks/:id", (req, res) => {
     
     res.status(204).send();
 });
+//stage 5: swagger-ui-express
+app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
 app.listen(port, () => {
     console.log(`Server is running on http://localhost:${port}`);
