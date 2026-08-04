@@ -14,7 +14,9 @@ This project demonstrates how to build a backend API with Create, Read, Update, 
 - Health check endpoint
 - JSON request/response
 - Swagger UI documentation
-- In-memory data storage (No Database)
+- SQLite database for persistent storage
+- Automatic database and table creation
+- Data persists after server restarts
 
 ---
 
@@ -22,9 +24,14 @@ This project demonstrates how to build a backend API with Create, Read, Update, 
 
 - Node.js
 - Express.js
+- SQLite3
 - Swagger UI Express
 - OpenAPI 3.0
 
+---
+## Why SQLite?
+
+SQLite was chosen because it is lightweight, serverless, and stores all data in a single database file (`tasks.db`). It requires no separate database server and is ideal for small backend projects and learning SQL.
 ---
 
 ## Installation
@@ -62,7 +69,15 @@ http://localhost:3000
 ```
 
 ---
+## Database
 
+The application automatically creates a SQLite database file named:
+
+tasks.db
+on the first run.
+
+It also automatically creates the `tasks` table and inserts three sample tasks only if the table is empty.
+---
 # API Endpoints
 
 ## Home
@@ -230,9 +245,34 @@ TASK-API
 ├── package.json
 ├── package-lock.json
 ├── server.js
-├── swagger.json
+├── db.js
+├── tasks.db
+├── openapi.json
 ├── README.md
 └── .gitignore
+```
+
+---
+
+
+# Example SQL Query
+
+The following SQL query was executed during development:
+
+```sql
+SELECT * FROM tasks;
+```
+
+Other SQL queries tested:
+
+```sql
+SELECT * FROM tasks WHERE done = 1;
+
+SELECT COUNT(*) FROM tasks;
+
+UPDATE tasks SET done = 1;
+
+DELETE FROM tasks WHERE done = 1;
 ```
 
 ---
@@ -243,7 +283,8 @@ The API was tested using:
 
 - Web Browser
 - Thunder Client
-- PowerShell (Invoke-RestMethod)
+- SQLite Viewer
+- SQL Queries
 
 ---
 
@@ -301,6 +342,18 @@ The API was tested using:
 
 ![Swagger](screenshots/swagger-ui.png)
 
+---
+
+---
+
+## 7. Add Database Screenshot
+
+Replace the screenshots section with:
+
+```md
+## Database Screenshot
+
+![SQLite Database](screenshots/sqlite-database.png)
 ---
 
 # Author
