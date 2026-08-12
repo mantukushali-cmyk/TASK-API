@@ -1,0 +1,56 @@
+class PostgresTaskRepository {
+    constructor(pool) {
+        this.pool = pool;
+    }
+
+    async findAll() {
+        const result = await this.pool.query(
+            "SELECT * FROM tasks ORDER BY id"
+        );
+
+        return result.rows;
+    }
+
+    async findById(id) {
+        const result = await this.pool.query(
+            "SELECT * FROM tasks WHERE id = $1",
+            [id]
+        );
+
+        return result.rows[0];
+    }
+
+    async create(title) {
+        const result = await this.pool.query(
+            `INSERT INTO tasks (title, done)
+             VALUES ($1, $2)
+             RETURNING *`,
+            [title, false]
+        );
+
+        return result.rows[0];
+    }
+
+    async update(id, title, done) {
+        const result = await this.pool.query(
+            `UPDATE tasks
+             SET title = $1, done = $2
+             WHERE id = $3
+             RETURNING *`,
+            [title, done, id]
+        );
+
+        return result.rows[0];
+    }
+
+    async delete(id) {
+        const result = await this.pool.query(
+            "DELETE FROM tasks WHERE id = $1",
+            [id]
+        );
+
+        return result.rowCount > 0;
+    }
+}
+
+module.exports = PostgresTaskRepository;

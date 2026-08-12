@@ -1,10 +1,19 @@
+require("dotenv").config();
+
 const swaggerUi = require("swagger-ui-express");
 const swaggerDocument = require("./openapi.json");
 const express = require("express");
-const db = require("./db");
 
+const pool = require("./db");
+const PostgresTaskRepository = require("./repositories/PostgresTaskRepository");
+const TaskService = require("./services/TaskService");
 const app = express();
 const port = 3000;
+
+
+const taskRepository = new PostgresTaskRepository(pool);
+const taskService = new TaskService(taskRepository);
+
 
 app.use(express.json());
 
@@ -23,142 +32,98 @@ app.get("/health", (req, res) => {
 });
 
 // GET all tasks
-app.get("/tasks", (req, res) => {
-    db.all("SELECT * FROM tasks", [], (err, rows) => {
-        if (err) {
-            return res.status(500).json({ error: err.message });
-        }
-
-        const tasks = rows.map(task => ({
-            id: task.id,
-            title: task.title,
-            done: Boolean(task.done)
-        }));
+app.get("/tasks", async (req, res) => {
+    try {
+        const tasks = await taskService.getAllTasks();
 
         res.json(tasks);
-    });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // GET task by id
-app.get("/tasks/:id", (req, res) => {
+app.get("/tasks/:id", async (req, res) => {
+    try {
+        const task = await taskService.getTaskById(req.params.id);
 
-    db.get(
-        "SELECT * FROM tasks WHERE id = ?",
-        [req.params.id],
-        (err, row) => {
-
-            if (err)
-                return res.status(500).json({ error: err.message });
-
-            if (!row)
-                return res.status(404).json({ error: "Task not found" });
-
-            row.done = Boolean(row.done);
-
-            res.json(row);
+        if (!task) {
+            return res.status(404).json({
+                error: "Task not found"
+            });
         }
-    );
+
+        res.json(task);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // POST
-app.post("/tasks", (req, res) => {
+app.post("/tasks", async (req, res) => {
+    try {
+        const { title } = req.body;
 
-    const { title } = req.body;
-
-    if (!title || title.trim() === "") {
-        return res.status(400).json({
-            error: "Title is required"
-        });
-    }
-
-    db.run(
-        "INSERT INTO tasks(title,done) VALUES(?,?)",
-        [title, 0],
-        function (err) {
-
-            if (err)
-                return res.status(500).json({ error: err.message });
-
-            db.get(
-                "SELECT * FROM tasks WHERE id=?",
-                [this.lastID],
-                (err, row) => {
-
-                    row.done = Boolean(row.done);
-
-                    res.status(201).json(row);
-                }
-            );
+        if (!title || title.trim() === "") {
+            return res.status(400).json({
+                error: "Title is required"
+            });
         }
-    );
 
+        const task = await taskService.createTask(title);
+
+        res.status(201).json(task);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // PUT
-app.put("/tasks/:id", (req, res) => {
+app.put("/tasks/:id", async (req, res) => {
+    try {
+        const { title, done } = req.body;
 
-    const { title, done } = req.body;
+        const existingTask = await taskService.getTaskById(req.params.id);
 
-    db.get(
-        "SELECT * FROM tasks WHERE id=?",
-        [req.params.id],
-        (err, task) => {
-
-            if (!task)
-                return res.status(404).json({
-                    error: "Task not found"
-                });
-
-            const newTitle =
-                title !== undefined ? title : task.title;
-
-            const newDone =
-                done !== undefined ? (done ? 1 : 0) : task.done;
-
-            db.run(
-                "UPDATE tasks SET title=?, done=? WHERE id=?",
-                [newTitle, newDone, req.params.id],
-                function (err) {
-
-                    db.get(
-                        "SELECT * FROM tasks WHERE id=?",
-                        [req.params.id],
-                        (err, row) => {
-
-                            row.done = Boolean(row.done);
-
-                            res.json(row);
-
-                        }
-                    );
-
-                }
-            );
-
+        if (!existingTask) {
+            return res.status(404).json({
+                error: "Task not found"
+            });
         }
-    );
 
+        const newTitle =
+            title !== undefined ? title : existingTask.title;
+
+        const newDone =
+            done !== undefined ? Boolean(done) : existingTask.done;
+
+        const updatedTask = await taskService.updateTask(
+            req.params.id,
+            newTitle,
+            newDone
+        );
+
+        res.json(updatedTask);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // DELETE
-app.delete("/tasks/:id", (req, res) => {
+app.delete("/tasks/:id", async (req, res) => {
+    try {
+        const deleted = await taskService.deleteTask(req.params.id);
 
-    db.run(
-        "DELETE FROM tasks WHERE id=?",
-        [req.params.id],
-        function (err) {
-
-            if (this.changes === 0) {
-                return res.status(404).json({
-                    error: "Task not found"
-                });
-            }
-
-            res.status(204).send();
-
+        if (!deleted) {
+            return res.status(404).json({
+                error: "Task not found"
+            });
         }
-    );
 
+        res.status(204).send();
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 // Swagger
